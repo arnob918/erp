@@ -1,0 +1,572 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================
+// USER & ACCESS CONTROL MODULE
+// ============================================
+
+enum RoleType {
+  SUPER_ADMIN
+  SUB_ADMIN
+  NORMAL
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  type        RoleType @default(NORMAL)
+  permissions Json     @default("{}")
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]
+
+  @@map("roles")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  password     String
+  name         String
+  phone        String?
+  roleId       String
+  role         Role      @relation(fields: [roleId], references: [id])
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  isActive     Boolean   @default(true)
+  lastLogin    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  
+  // Relations
+  sessions         UserSession[]
+  createdInvoices  Invoice[]      @relation("InvoiceCreator")
+  receivedPayments Payment[]      @relation("PaymentReceiver")
+  createdPurchaseOrders PurchaseOrder[] @relation("POCreator")
+  createdExpenses  Expense[]      @relation("ExpenseCreator")
+  staffPayments    StaffPayment[] @relation("StaffPaymentPayer")
+  productReceives  ProductReceive[] @relation("ProductReceiver")
+  supplierPayments SupplierPayment[] @relation("SupplierPaymentCreator")
+  createdWorkOrders WorkOrder[]   @relation("WorkOrderCreator")
+
+  @@map("users")
+}
+
+model UserSession {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("user_sessions")
+}
+
+// ============================================
+// CLIENT MODULE
+// ============================================
+
+model ClientGroup {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  clients     Client[]
+
+  @@map("client_groups")
+}
+
+model Client {
+  id             String       @id @default(uuid())
+  code           String       @unique
+  name           String
+  email          String?
+  phone          String
+  altPhone       String?
+  address        String?
+  groupId        String?
+  group          ClientGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  creditLimit    Decimal      @default(0) @db.Decimal(15, 2)
+  openingBalance Decimal      @default(0) @db.Decimal(15, 2)
+  currentBalance Decimal      @default(0) @db.Decimal(15, 2)
+  isActive       Boolean      @default(true)
+  notes          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  
+  // Relations
+  invoices   Invoice[]
+  payments   Payment[]
+  workOrders WorkOrder[]
+
+  @@map("clients")
+}
+
+// ============================================
+// SUPPLIER MODULE
+// ============================================
+
+model Supplier {
+  id             String   @id @default(uuid())
+  code           String   @unique
+  name           String
+  companyName    String?
+  email          String?
+  phone          String
+  altPhone       String?
+  address        String?
+  vatNumber      String?
+  openingBalance Decimal  @default(0) @db.Decimal(15, 2)
+  currentBalance Decimal  @default(0) @db.Decimal(15, 2)
+  isActive       Boolean  @default(true)
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  
+  // Relations
+  purchaseOrders  PurchaseOrder[]
+  productReceives ProductReceive[]
+  payments        SupplierPayment[]
+
+  @@map("suppliers")
+}
+
+model SupplierPayment {
+  id            String        @id @default(uuid())
+  supplierId    String
+  supplier      Supplier      @relation(fields: [supplierId], references: [id])
+  amount        Decimal       @db.Decimal(15, 2)
+  paymentMethod PaymentMethod
+  referenceNo   String?
+  paymentDate   DateTime
+  notes         String?
+  createdBy     String
+  createdByUser User          @relation("SupplierPaymentCreator", fields: [createdBy], references: [id])
+  createdAt     DateTime      @default(now())
+
+  @@map("supplier_payments")
+}
+
+// ============================================
+// PRODUCT & INVENTORY MODULE
+// ============================================
+
+model Category {
+  id          String     @id @default(uuid())
+  name        String     @unique
+  description String?
+  parentId    String?
+  parent      Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryHierarchy")
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  products    Product[]
+
+  @@map("categories")
+}
+
+model Brand {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  logo        String?
+  description String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+
+  @@map("brands")
+}
+
+model Product {
+  id            String   @id @default(uuid())
+  sku           String   @unique
+  name          String
+  model         String?
+  categoryId    String
+  category      Category @relation(fields: [categoryId], references: [id])
+  brandId       String?
+  brand         Brand?   @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  description   String?
+  unit          String   @default("pcs")
+  costPrice     Decimal  @db.Decimal(15, 2)
+  sellingPrice  Decimal  @db.Decimal(15, 2)
+  alertQuantity Int      @default(10)
+  image         String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  stock              Stock?
+  invoiceItems       InvoiceItem[]
+  purchaseOrderItems PurchaseOrderItem[]
+  productReceives    ProductReceive[]
+
+  @@map("products")
+}
+
+model Stock {
+  id               String    @id @default(uuid())
+  productId        String    @unique
+  product          Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity         Int       @default(0)
+  reservedQuantity Int       @default(0)
+  lastRestocked    DateTime?
+  updatedAt        DateTime  @updatedAt
+
+  @@map("stocks")
+}
+
+model ProductReceive {
+  id              String        @id @default(uuid())
+  receiveNo       String        @unique
+  supplierId      String
+  supplier        Supplier      @relation(fields: [supplierId], references: [id])
+  purchaseOrderId String?
+  purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+  productId       String
+  product         Product       @relation(fields: [productId], references: [id])
+  quantity        Int
+  unitCost        Decimal       @db.Decimal(15, 2)
+  totalCost       Decimal       @db.Decimal(15, 2)
+  receiveDate     DateTime
+  notes           String?
+  receivedBy      String
+  receivedByUser  User          @relation("ProductReceiver", fields: [receivedBy], references: [id])
+  createdAt       DateTime      @default(now())
+
+  @@map("product_receives")
+}
+
+// ============================================
+// PURCHASE MODULE
+// ============================================
+
+enum PurchaseOrderStatus {
+  PENDING
+  PARTIAL
+  RECEIVED
+  CANCELLED
+}
+
+model PurchaseOrder {
+  id           String              @id @default(uuid())
+  poNumber     String              @unique
+  supplierId   String
+  supplier     Supplier            @relation(fields: [supplierId], references: [id])
+  status       PurchaseOrderStatus @default(PENDING)
+  orderDate    DateTime
+  expectedDate DateTime?
+  subtotal     Decimal             @db.Decimal(15, 2)
+  tax          Decimal             @default(0) @db.Decimal(15, 2)
+  discount     Decimal             @default(0) @db.Decimal(15, 2)
+  total        Decimal             @db.Decimal(15, 2)
+  notes        String?
+  createdBy    String
+  createdByUser User               @relation("POCreator", fields: [createdBy], references: [id])
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  
+  // Relations
+  items           PurchaseOrderItem[]
+  productReceives ProductReceive[]
+
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id               String        @id @default(uuid())
+  purchaseOrderId  String
+  purchaseOrder    PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId        String
+  product          Product       @relation(fields: [productId], references: [id])
+  quantity         Int
+  receivedQuantity Int           @default(0)
+  unitPrice        Decimal       @db.Decimal(15, 2)
+  total            Decimal       @db.Decimal(15, 2)
+  createdAt        DateTime      @default(now())
+
+  @@map("purchase_order_items")
+}
+
+model ExpenseCategory {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  description String?
+  createdAt   DateTime  @default(now())
+  expenses    Expense[]
+
+  @@map("expense_categories")
+}
+
+model Expense {
+  id            String          @id @default(uuid())
+  categoryId    String
+  category      ExpenseCategory @relation(fields: [categoryId], references: [id])
+  title         String
+  amount        Decimal         @db.Decimal(15, 2)
+  expenseDate   DateTime
+  paymentMethod PaymentMethod?
+  referenceNo   String?
+  description   String?
+  attachmentUrl String?
+  createdBy     String
+  createdByUser User            @relation("ExpenseCreator", fields: [createdBy], references: [id])
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@map("expenses")
+}
+
+// ============================================
+// BILL/INVOICE MODULE
+// ============================================
+
+enum SaleType {
+  CASH
+  CREDIT
+}
+
+enum InvoiceStatus {
+  PAID
+  ONGOING
+  DUE
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  BANK
+  CHECK
+  MOBILE
+}
+
+model Invoice {
+  id          String        @id @default(uuid())
+  invoiceNo   String        @unique
+  clientId    String
+  client      Client        @relation(fields: [clientId], references: [id])
+  invoiceDate DateTime
+  dueDate     DateTime?
+  saleType    SaleType
+  status      InvoiceStatus @default(ONGOING)
+  subtotal    Decimal       @db.Decimal(15, 2)
+  tax         Decimal       @default(0) @db.Decimal(15, 2)
+  discount    Decimal       @default(0) @db.Decimal(15, 2)
+  total       Decimal       @db.Decimal(15, 2)
+  paidAmount  Decimal       @default(0) @db.Decimal(15, 2)
+  dueAmount   Decimal       @default(0) @db.Decimal(15, 2)
+  notes       String?
+  createdBy   String
+  createdByUser User        @relation("InvoiceCreator", fields: [createdBy], references: [id])
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  
+  // Relations
+  items    InvoiceItem[]
+  payments Payment[]
+
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id        String   @id @default(uuid())
+  invoiceId String
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int
+  unitPrice Decimal  @db.Decimal(15, 2)
+  discount  Decimal  @default(0) @db.Decimal(15, 2)
+  total     Decimal  @db.Decimal(15, 2)
+  createdAt DateTime @default(now())
+
+  @@map("invoice_items")
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  invoiceId     String?
+  invoice       Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  clientId      String
+  client        Client        @relation(fields: [clientId], references: [id])
+  amount        Decimal       @db.Decimal(15, 2)
+  paymentMethod PaymentMethod
+  referenceNo   String?
+  paymentDate   DateTime
+  notes         String?
+  receivedBy    String
+  receivedByUser User         @relation("PaymentReceiver", fields: [receivedBy], references: [id])
+  createdAt     DateTime      @default(now())
+
+  @@map("payments")
+}
+
+// ============================================
+// WORK ORDER MODULE
+// ============================================
+
+enum WorkOrderStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model WorkOrder {
+  id              String          @id @default(uuid())
+  orderNo         String          @unique
+  clientId        String
+  client          Client          @relation(fields: [clientId], references: [id])
+  title           String
+  description     String?
+  status          WorkOrderStatus @default(PENDING)
+  priority        Priority        @default(MEDIUM)
+  startDate       DateTime?
+  dueDate         DateTime?
+  completedDate   DateTime?
+  estimatedAmount Decimal?        @db.Decimal(15, 2)
+  assignedTo      String?
+  assignedStaff   Staff?          @relation(fields: [assignedTo], references: [id])
+  createdBy       String
+  createdByUser   User            @relation("WorkOrderCreator", fields: [createdBy], references: [id])
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@map("work_orders")
+}
+
+// ============================================
+// STAFF/HR MODULE
+// ============================================
+
+model Department {
+  id           String        @id @default(uuid())
+  name         String        @unique
+  description  String?
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  designations Designation[]
+  staff        Staff[]
+  users        User[]
+
+  @@map("departments")
+}
+
+model Designation {
+  id           String     @id @default(uuid())
+  name         String
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+  description  String?
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  staff        Staff[]
+
+  @@unique([name, departmentId])
+  @@map("designations")
+}
+
+enum StaffStatus {
+  ACTIVE
+  ON_LEAVE
+  TERMINATED
+}
+
+model Staff {
+  id               String      @id @default(uuid())
+  employeeId       String      @unique
+  name             String
+  email            String?     @unique
+  phone            String
+  address          String?
+  departmentId     String
+  department       Department  @relation(fields: [departmentId], references: [id])
+  designationId    String
+  designation      Designation @relation(fields: [designationId], references: [id])
+  joiningDate      DateTime
+  salary           Decimal     @db.Decimal(15, 2)
+  status           StaffStatus @default(ACTIVE)
+  photo            String?
+  emergencyContact String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  
+  // Relations
+  attendance   Attendance[]
+  payments     StaffPayment[]
+  workOrders   WorkOrder[]
+
+  @@map("staff")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  HALF_DAY
+  LEAVE
+}
+
+model Attendance {
+  id        String           @id @default(uuid())
+  staffId   String
+  staff     Staff            @relation(fields: [staffId], references: [id])
+  date      DateTime
+  checkIn   DateTime?
+  checkOut  DateTime?
+  status    AttendanceStatus
+  notes     String?
+  createdAt DateTime         @default(now())
+
+  @@unique([staffId, date])
+  @@map("attendance")
+}
+
+enum PaymentType {
+  SALARY
+  BONUS
+  ADVANCE
+  DEDUCTION
+}
+
+model StaffPayment {
+  id            String        @id @default(uuid())
+  staffId       String
+  staff         Staff         @relation(fields: [staffId], references: [id])
+  amount        Decimal       @db.Decimal(15, 2)
+  paymentType   PaymentType
+  paymentMonth  String?       // Format: YYYY-MM
+  paymentDate   DateTime
+  paymentMethod PaymentMethod?
+  referenceNo   String?
+  notes         String?
+  paidBy        String
+  paidByUser    User          @relation("StaffPaymentPayer", fields: [paidBy], references: [id])
+  createdAt     DateTime      @default(now())
+
+  @@map("staff_payments")
+}

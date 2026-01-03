@@ -1,0 +1,140 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { createBrand, deleteBrand } from "@/actions/products";
+import { toast } from "sonner";
+import { Plus, Trash2, Award, Loader2 } from "lucide-react";
+
+type Brand = {
+  id: string;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  _count?: { products: number };
+};
+
+export function BrandsClient({ brands }: { brands: Brand[] }) {
+  const [isLoading, setIsLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  async function handleCreate(formData: FormData) {
+    setIsLoading(true);
+    try {
+      const result = await createBrand(formData);
+      if (result.success) {
+        toast.success(result.message);
+        setOpen(false);
+      } else {
+        toast.error(result.message || "Failed to create brand");
+      }
+    } catch {
+      toast.error("An unexpected error occurred");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    const result = await deleteBrand(id);
+    if (result.success) {
+      toast.success(result.message);
+    } else {
+      toast.error(result.message);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-zinc-900 dark:text-white">Brands</h1>
+          <p className="mt-1 text-zinc-500 dark:text-zinc-400">Manage product brands</p>
+        </div>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-lg shadow-blue-500/25">
+              <Plus className="mr-2 h-4 w-4" />Add Brand
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <form action={handleCreate}>
+              <DialogHeader>
+                <DialogTitle>Add New Brand</DialogTitle>
+                <DialogDescription>Create a new product brand</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Name *</Label>
+                  <Input id="name" name="name" placeholder="Brand name" required />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="description">Description</Label>
+                  <Input id="description" name="description" placeholder="Optional description" />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
+                  Create
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <Card className="border-0 shadow-lg">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Award className="h-5 w-5" />Brand List</CardTitle>
+          <CardDescription>{brands.length} brands</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {brands.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <Award className="h-12 w-12 text-zinc-300 dark:text-zinc-700" />
+              <p className="mt-4 text-zinc-500 dark:text-zinc-400">No brands found</p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead>Products</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {brands.map((brand) => (
+                  <TableRow key={brand.id}>
+                    <TableCell className="font-medium">{brand.name}</TableCell>
+                    <TableCell className="text-zinc-500">{brand.description || "-"}</TableCell>
+                    <TableCell>{brand._count?.products || 0}</TableCell>
+                    <TableCell>
+                      <Badge variant="secondary" className={brand.isActive ? "bg-emerald-100 text-emerald-700" : "bg-zinc-100 text-zinc-700"}>
+                        {brand.isActive ? "Active" : "Inactive"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" onClick={() => handleDelete(brand.id)} disabled={(brand._count?.products ?? 0) > 0}>
+                        <Trash2 className="h-4 w-4 text-red-500" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
