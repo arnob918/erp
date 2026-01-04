@@ -3,7 +3,7 @@ name: Deploy Next.js to cPanel
 on:
   push:
     branches:
-      - fahim-production  
+      - fahim-production  # Ensure this matches exactly
 
 jobs:
   build-and-deploy:
@@ -11,28 +11,42 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
-          node-version: '20.19.4' # Match your cPanel version
+          node-version: '20' # Matches your HostOmega Node 20 environment
 
       - name: Install Dependencies
-        run: npm install
+        run: npm ci # Uses package-lock.json for a clean, consistent install
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
       - name: Build Project
         run: npm run build
+        env:
+          # Next.js needs these during build to pre-render pages
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          NODE_ENV: production
 
-      - name: FTP Deploy
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.4
+      - name: 🚀 FTP Deploy
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          # We only upload the necessary files to save time
           local-dir: ./
+          # We exclude source code and dev files to keep cPanel clean
           exclude: |
             **/.git*
             **/.git*/**
             **/node_modules/**
+            **/src/**
+            README.md
+            .gitignore
+            tsconfig.json
