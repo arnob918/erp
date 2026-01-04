@@ -1,24 +1,38 @@
-name: Deploy ERP to cPanel
+name: Deploy Next.js to cPanel
 
 on:
   push:
     branches:
-      - fahim-production
+      - fahim-production  # Ensure this matches exactly
 
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
 
-      - name: Install & Build
-        run: |
-          npm ci
-          npx prisma generate
-          npm run build
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20' # Matches your HostOmega Node 20 environment
+
+      - name: Install Dependencies
+        run: npm ci # Uses package-lock.json for a clean, consistent install
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Build Project
+        run: npm run build
+        env:
+          # Next.js needs these during build to pre-render pages
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          NODE_ENV: production
 
       - name: 🚀 FTP Deploy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
@@ -27,9 +41,12 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           local-dir: ./
-          # We exclude node_modules because we will run 'npm install' on the server
+          # We exclude source code and dev files to keep cPanel clean
           exclude: |
-            **/node_modules/**
             **/.git*
             **/.git*/**
-            src/**
+            **/node_modules/**
+            **/src/**
+            README.md
+            .gitignore
+            tsconfig.json
