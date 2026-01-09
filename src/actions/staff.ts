@@ -13,7 +13,7 @@ import {
 import { revalidatePath } from "next/cache";
 import type { ActionResponse, StaffWithRelations } from "@/types";
 import { CODE_PREFIXES } from "@/lib/constants";
-import type { Department, Designation, Staff, Attendance, StaffPayment } from "@/generated/prisma";
+import type { Department, Designation, Staff, Attendance, StaffPayment } from "@prisma/client";
 
 // ============================================
 // DEPARTMENT ACTIONS

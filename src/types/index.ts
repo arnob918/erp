@@ -17,7 +17,7 @@ import {
   ExpenseCategory,
   Payment,
   Stock,
-} from "@/generated/prisma";
+} from "@prisma/client";
 
 // Extended types with relations
 export type UserWithRole = User & {

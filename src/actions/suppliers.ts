@@ -10,7 +10,7 @@ import {
 import { revalidatePath } from "next/cache";
 import type { ActionResponse } from "@/types";
 import { CODE_PREFIXES } from "@/lib/constants";
-import type { Supplier, SupplierPayment } from "@/generated/prisma";
+import type { Supplier, SupplierPayment } from "@prisma/client";
 
 // ============================================
 // SUPPLIER ACTIONS

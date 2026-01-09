@@ -12,7 +12,7 @@ import {
 import { revalidatePath } from "next/cache";
 import type { ActionResponse, ProductWithRelations } from "@/types";
 import { CODE_PREFIXES } from "@/lib/constants";
-import type { Category, Brand } from "@/generated/prisma";
+import type { Category, Brand } from "@prisma/client";
 
 // ============================================
 // CATEGORY ACTIONS

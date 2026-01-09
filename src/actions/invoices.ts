@@ -6,7 +6,7 @@ import { createInvoiceSchema, createPaymentSchema } from "@/lib/validations";
 import { revalidatePath } from "next/cache";
 import type { ActionResponse, InvoiceWithRelations } from "@/types";
 import { CODE_PREFIXES } from "@/lib/constants";
-import type { Invoice, Payment } from "@/generated/prisma";
+import type { Invoice, Payment } from "@prisma/client";
 
 // ============================================
 // INVOICE ACTIONS
