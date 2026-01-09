@@ -1,6 +1,6 @@
 # ERP System
 
-A comprehensive Enterprise Resource Planning (ERP) system built with modern web technologies. 
+A comprehensive Enterprise Resource Planning (ERP) system built with modern web technologies.
 
 ## Tech Stack
 
