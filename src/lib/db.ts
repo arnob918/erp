@@ -7,20 +7,30 @@ const globalForPrisma = globalThis as unknown as {
   pool: Pool | undefined;
 };
 
-function createPrismaClient(): PrismaClient {
+function createPool(): Pool {
   const connectionString = process.env.DATABASE_URL;
   
   if (!connectionString) {
     throw new Error("DATABASE_URL environment variable is not set");
   }
 
-  const pool = globalForPrisma.pool ?? new Pool({ connectionString });
-  
-  if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.pool = pool;
+  // Use a small pool size for serverless environments
+  // Supabase connection pooler handles the actual pooling
+  return new Pool({
+    connectionString,
+    max: 1, // Limit to 1 connection per serverless instance
+    idleTimeoutMillis: 20000,
+    connectionTimeoutMillis: 10000,
+  });
+}
+
+function createPrismaClient(): PrismaClient {
+  // Reuse existing pool or create a new one
+  if (!globalForPrisma.pool) {
+    globalForPrisma.pool = createPool();
   }
 
-  const adapter = new PrismaPg(pool);
+  const adapter = new PrismaPg(globalForPrisma.pool);
   
   return new PrismaClient({
     adapter,
@@ -28,8 +38,10 @@ function createPrismaClient(): PrismaClient {
   });
 }
 
-export const db = globalForPrisma.prisma ?? createPrismaClient();
-
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = db;
+// Reuse the Prisma client across hot reloads in development
+// and across requests in production
+if (!globalForPrisma.prisma) {
+  globalForPrisma.prisma = createPrismaClient();
 }
+
+export const db = globalForPrisma.prisma;
